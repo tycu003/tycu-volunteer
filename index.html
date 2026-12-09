@@ -1678,33 +1678,44 @@ function drawLog() {
 function renderRemind() {
   var dates = []; STATE.data.events.forEach(function (e) { if (dates.indexOf(e.date) < 0) dates.push(e.date); });
   if (!dates.length) { document.getElementById('main').innerHTML = '<div class="loading">沒有即將到來的活動</div>'; return; }
-  var tmr = dates.filter(function (d) { return diffDays(STATE.data.today, d) === 1; })[0] || dates[0];
+  if (!STATE.remSel) {   // 預設勾明天（沒有明天就勾最近的一天）
+    var tmr = dates.filter(function (d) { return diffDays(STATE.data.today, d) === 1; })[0] || dates[0];
+    STATE.remSel = {}; STATE.remSel[tmr] = true;
+  }
   document.getElementById('main').innerHTML =
-    '<div class="filters"><select id="rDate" onchange="drawRemind()">' +
-    dates.map(function (d) { var r = relLabel(d); return '<option value="' + d + '"' + (d === tmr ? ' selected' : '') + '>' + dayLabel(d) + (r ? '　' + r : '') + '</option>'; }).join('') +
-    '</select></div>' +
+    '<p class="admin-note">勾選要提醒的日期，可以勾好幾天，會合成一則訊息。</p>' +
+    '<ul class="mylist rec">' + dates.map(function (d) {
+      var r = relLabel(d), n = STATE.data.events.filter(function (e) { return e.date === d; }).length;
+      return '<li><label class="cxrow"><input type="checkbox" class="cxchk" data-d="' + d + '"' + (STATE.remSel[d] ? ' checked' : '') + ' onchange="STATE.remSel[this.getAttribute(\'data-d\')]=this.checked;drawRemind()">' +
+        '<div class="info"><b>' + dayLabel(d) + (r ? '　' + r : '') + '</b><small>' + n + ' 場</small></div></label></li>';
+    }).join('') + '</ul>' +
     '<textarea id="rText"></textarea>' +
     '<button class="btn btn-go" style="width:100%;margin-top:10px" onclick="copyRemind()">複製，貼到 LINE 群組</button>' +
     '<p class="admin-note">文字可以先在框裡修改再複製。</p>';
   drawRemind();
 }
+/* 一場活動的資訊行（提醒、徵求共用） */
+function evLines(e) {
+  var x = [e.gather ? '集合 ' + e.gather : '', e.time ? '活動 ' + e.time : ''].filter(Boolean).join('｜');
+  return [
+    '▌ ' + dayLabel(e.date) + e.title,
+    x ? '▸ ' + x : '',
+    '▸ 地點：' + (e.place || '—'),
+    e.address ? '▸ 地址：' + e.address : '',
+    e.note ? '▸ 備註：' + e.note : ''
+  ];
+}
 function drawRemind() {
-  var d = document.getElementById('rDate').value, rel = relLabel(d);
-  var evs = STATE.data.events.filter(function (e) { return e.date === d; });
-  // 每一行之間空一行（用全形空白，貼到 LINE 不會被吃掉）
-  var t = '【志工提醒】' + (rel ? rel + ' ' : '') + dayLabel(d) + '\n';
+  var evs = STATE.data.events.filter(function (e) { return STATE.remSel[e.date]; });
+  var t = '【志工提醒】\n';
+  if (!evs.length) t += '\n（請先勾選日期）\n';
   evs.forEach(function (e) {
-    var lines = [
-      (function () { var x = [e.gather ? '集合 ' + e.gather : '', e.time ? '活動 ' + e.time : ''].filter(Boolean).join('｜'); return x ? '▸ ' + x : ''; })(),
-      '▸ 地點：' + (e.place || '—'),
-      e.address ? '▸ 地址：' + e.address : ''
-    ];
-    if (e.note) lines.push('▸ 備註：' + e.note);
+    var lines = evLines(e);
     if (e.staff && e.staff.length) lines.push('▸ 工作人員：' + e.staff.join('、'));
     lines.push('▸ 志工：' + (e.names.length ? e.names.join('、') : '（尚無）'));
-    t += '\n▌' + e.title + '\n\n' + lines.filter(Boolean).join('\n　\n') + '\n';
+    t += '\n' + lines.filter(Boolean).join('\n') + '\n';
   });
-  t += '\n謝謝各位夥伴，辛苦了 ❤️';
+  t += '謝謝各位夥伴，辛苦了 ❤️';
   document.getElementById('rText').value = t;
 }
 /* ---------- 服務時數統計：每場從「集合時間」算到「活動結束時間」 ---------- */
@@ -2683,21 +2694,15 @@ function recToggle(el) { STATE.recSel[el.getAttribute('data-id')] = el.checked; 
 function recAll(on) { recruitable().forEach(function (e) { STATE.recSel[e.id] = on; }); renderRecruit(); }
 function drawRecruit() {
   var evs = recruitable().filter(function (e) { return STATE.recSel[e.id]; });
-  var t = '【徵求志工】以下場次還需要夥伴幫忙，歡迎報名 ❤️\n';
+  var t = '【徵求志工】\n';
   if (!evs.length) t += '\n（請先勾選要公告的場次）\n';
   evs.forEach(function (e) {
-    var n = e.names.length;
-    var lines = [
-      '▸ 日期：' + dayLabel(e.date),
-      (function () { var x = [e.gather ? '集合 ' + e.gather : '', e.time ? '活動 ' + e.time : ''].filter(Boolean).join('｜'); return x ? '▸ ' + x : ''; })(),
-      '▸ 地點：' + (e.place || '—'),
-      e.address ? '▸ 地址：' + e.address : '',
-      mealTag(e) ? '▸ ' + mealTag(e).replace(/^有/, '有提供') + '（報名時選葷／素）' : '',
-      e.need ? '▸ 還缺 ' + (e.need - n) + ' 位志工（目前 ' + n + '/' + e.need + '）' : '▸ 志工越多越好（目前 ' + n + ' 位）'
-    ];
-    t += '\n▌' + e.title + '\n\n' + lines.filter(Boolean).join('\n　\n') + '\n';
+    var n = e.names.length, lines = evLines(e);
+    if (mealTag(e)) lines.push('▸ ' + mealTag(e).replace(/^有/, '有提供') + '（報名時選葷／素）');
+    lines.push(e.need ? '▸ 還缺 ' + (e.need - n) + ' 位志工（目前 ' + n + '/' + e.need + '）' : '▸ 志工越多越好（目前 ' + n + ' 位）');
+    t += '\n' + lines.filter(Boolean).join('\n') + '\n';
   });
-  t += '\n報名方式：點下面的網址，按「我要報名」，勾選場次、填中文全名就好' + (STATE.data.appUrl ? '\n' + STATE.data.appUrl : '\n（請貼上報名網址）') + '\n\n謝謝各位夥伴 ❤️';
+  t += '\n報名方式：點下面的網址，按「我要報名」，勾選場次、填中文全名就好' + (STATE.data.appUrl ? '\n' + STATE.data.appUrl : '\n（請貼上報名網址）') + '\n謝謝各位夥伴 ❤️';
   var ta = document.getElementById('recText'); if (ta) ta.value = t;
 }
 function copyText(id) {
