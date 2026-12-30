@@ -423,6 +423,10 @@
   .mealpick button.on{border-color:var(--green);background:var(--green);color:var(--green-ink)}
   .mealpick button:nth-child(4){grid-column:1/-1;min-height:44px;font-size:16px;font-weight:400}
   html.big .mealpick{grid-template-columns:minmax(0,1fr)}
+  .mealname{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0 0 36px;font-size:16px;color:var(--muted)}
+  .mealname button{border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:4px 14px;font:inherit;font-size:16px;min-height:38px;cursor:pointer}
+  .mealname button.on{background:var(--green);border-color:var(--green);color:var(--green-ink);font-weight:700}
+  .mealname input{flex:1 1 7em;min-width:6em;font:inherit;font-size:18px;padding:6px 10px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);min-height:0 !important;width:auto !important}
   .lunchtag{display:inline-block;margin-left:6px;font-size:14px;font-weight:700;color:var(--green);background:var(--green-soft);border-radius:999px;padding:0 8px}
   .cnt.lunch{background:var(--green-soft);color:var(--green)}
   .lchk{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-weight:700;cursor:pointer}
@@ -621,7 +625,7 @@
    ========================================================= */
 var IS_GAS = typeof google !== 'undefined' && google.script && google.script.run;
 /* 放在 GitHub 時：填 Apps Script 部署的網址（結尾是 /exec）。放在 Apps Script 裡用時，這行不用管 */
-var API_URL = 'https://script.google.com/macros/s/AKfycbwjiP6abarq3-eshI44ztl8DrKfSTC0Pr2lwKsLslFh_YZP6EMhnIHtFaUAHf_9F0vp/exec';   // ← Apps Script 部署網址（結尾 /exec）
+var API_URL = 'https://script.google.com/macros/s/AKfycbwjiP6abarq3-eshI44ztl8DrKfSTC0Pr2lwKsLslFh_YZP6EMhnIHtFaUAHf_9F0vp/exec';   // ← Apps Script 部署網址（結尾 /exec）   // ← Apps Script 部署網址（結尾 /exec）
 var STATE = { data: null, adminKey: '', tab: 'list', busy: false, multi: false, sel: {}, open: {}, showCal: false };
 var WEEK = ['日','一','二','三','四','五','六'];
 
@@ -890,7 +894,7 @@ function openMultiSubmit() {
       mealEvs.map(function (e) {
         return '<div class="mealev" id="me-' + esc(e.id) + '">' + (mealEvs.length > 1 || evs.length > 1 ? '<div class="me-h">' + dayLabel(e.date) + '　' + esc(e.title) + '</div>' : '') +
           (e.breakfast ? '<div class="me-k">早餐</div>' + mealPickHTML(e.id, 'bf') : '') +
-          (e.lunch ? '<div class="me-k">便當</div>' + mealPickHTML(e.id, 'lunch') : '') + '</div>';
+          (e.lunch ? '<div class="me-k">' + esc(mealN(e)) + '</div>' + mealPickHTML(e.id, 'lunch') : '') + '</div>';
       }).join('')) : '') +
     '<p class="err" id="err"></p>' +
     '<button class="btn btn-go" id="ok" onclick="doMulti()">送出，全部報名</button>' +
@@ -903,7 +907,7 @@ function amPreview() {
   var evs = pickedEvents().filter(function (e) { return e.lunch || e.breakfast; });
   box.innerHTML = n.length ? '<p class="admin-note" style="margin:4px 0">每個人可以選不一樣，不知道的先空著，之後點名字再改。</p>' + evs.map(function (e) {
     return '<div class="mealev">' + (evs.length > 1 ? '<div class="me-h">' + dayLabel(e.date) + '　' + esc(e.title) + '</div>' : '') +
-      mgBox('am-' + e.id, n, [e.breakfast ? 'bf' : '', e.lunch ? 'lunch' : ''].filter(Boolean)) + '</div>';
+      mgBox('am-' + e.id, n, [e.breakfast ? 'bf' : '', e.lunch ? 'lunch' : ''].filter(Boolean), mealN(e)) + '</div>';
   }).join('') : '<p class="admin-note">先在上面填中文全名，這裡就會出現每個人的葷素可以選。</p>';
 }
 function doMulti() {
@@ -918,7 +922,7 @@ function doMulti() {
     if (!miss && ((e.breakfast && !m.bf) || (e.lunch && !m.lunch))) miss = e;
   });
   if (miss && !(STATE.data && STATE.data.isAdmin)) {
-    var m0 = sel[miss.id] || {}, what = [miss.breakfast && !m0.bf ? '早餐' : '', miss.lunch && !m0.lunch ? '便當' : ''].filter(Boolean).join('和');
+    var m0 = sel[miss.id] || {}, what = [miss.breakfast && !m0.bf ? '早餐' : '', miss.lunch && !m0.lunch ? mealN(miss) : ''].filter(Boolean).join('和');
     document.getElementById('err').textContent = '還沒選「' + dayLabel(miss.date) + ' ' + miss.title + '」的' + what + '要葷、素或不用';
     var blk = document.getElementById('me-' + miss.id);
     if (blk) { blk.classList.add('need'); blk.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
@@ -943,7 +947,7 @@ function doMulti() {
       '<p class="ctx">' + (adm ? '成功 ' + ok + ' 筆' + (ok < res.length ? '，有 ' + (res.length - ok) + ' 筆沒有報到' : '') : esc(name) + '，成功 ' + ok + ' 場' + (ok < res.length ? '，有 ' + (res.length - ok) + ' 場沒有報到' : '')) + '</p>' +
       '<ul class="res">' + res.map(function (r) {
         return '<li><b>' + (r.ok ? '✅ ' : '⚠️ ') + (r.date ? dayLabel(r.date) : '') + (r.name && adm ? '　' + esc(r.name) : '') + '</b>' + esc(r.title) +
-          (r.ok ? (r.wait ? '（候補）' : '') + (r.bf ? '<br><span class="lunchtag">早餐：' + esc(r.bf === '不用' ? '不用' : r.bf + '食') + '</span>' : '') + (r.meal ? (r.bf ? ' ' : '<br>') + '<span class="lunchtag">便當：' + esc(r.meal === '不用' ? '不用' : r.meal + '食') + '</span>' : '') : '<br><span class="bad">' + esc(r.msg) + '</span>') + '</li>';
+          (r.ok ? (r.wait ? '（候補）' : '') + (r.bf ? '<br><span class="lunchtag">早餐：' + esc(r.bf === '不用' ? '不用' : r.bf + '食') + '</span>' : '') + (r.meal ? (r.bf ? ' ' : '<br>') + '<span class="lunchtag">' + esc(r.mealName || '便當') + '：' + esc(r.meal === '不用' ? '不用' : r.meal + '食') + '</span>' : '') : '<br><span class="bad">' + esc(r.msg) + '</span>') + '</li>';
       }).join('') + '</ul>' +
       '<button class="btn btn-go" onclick="closeSheet()">好</button>');
   }).catch(function (e) { document.getElementById('err').textContent = e.message; })
@@ -952,10 +956,13 @@ function doMulti() {
 
 /* ---------- 早餐、便當（葷／素／不用），每場各自選 ---------- */
 var MEAL_NAME = { lunch: '便當', bf: '早餐' };
+/* 供餐的名稱（便當、餐盒、聚餐…），在「編輯場次」裡設定；沒設定就叫「便當」 */
+function mealN(e) { return (e && e.mealName) || '便當'; }
+function kindName(id, kind) { return kind === 'bf' ? '早餐' : mealN(findEvent(id)); }
 /* STATE.mealSel = { 場次編號: { lunch: '葷', bf: '素' } } */
 function mealPickHTML(id, kind, allowBlank) {
   var cur = ((STATE.mealSel || {})[id] || {})[kind];
-  var opts = [['葷', '葷食'], ['素', '素食'], ['不用', '不用' + MEAL_NAME[kind]]];
+  var opts = [['葷', '葷食'], ['素', '素食'], ['不用', '不用' + kindName(id, kind)]];
   if (allowBlank) opts.push(['', '先不填']);
   return '<div class="mealpick">' + opts.map(function (o) {
     return '<button type="button" class="' + (cur === o[0] ? 'on' : '') + '" onclick="pickMeal(' + jsArg(o[0]) + ', this, ' + jsArg(id) + ', ' + jsArg(kind) + ')">' + o[1] + '</button>';
@@ -974,7 +981,7 @@ function openSetMeal(id, name) {
   STATE.smName = name; STATE.smId = id;
   openSheet('<h2>改「' + esc(name) + '」的餐點</h2><p class="ctx">' + dayLabel(e.date) + '　' + esc(e.title) + '</p>' +
     (e.breakfast ? '<div class="me-k">早餐</div>' + mealPickHTML(id, 'bf') : '') +
-    (e.lunch ? '<div class="me-k">便當</div>' + mealPickHTML(id, 'lunch') : '') +
+    (e.lunch ? '<div class="me-k">' + esc(mealN(e)) + '</div>' + mealPickHTML(id, 'lunch') : '') +
     '<p class="err" id="err"></p>' +
     '<button class="btn btn-go" id="ok" onclick="doSetMeal()">儲存</button><button class="btn btn-back" onclick="closeSheet()">取消</button>');
 }
@@ -994,7 +1001,7 @@ function doSetMeal() {
   });
 }
 function mealTag(e) {   // 卡片上的小標籤
-  var k = [e.breakfast ? '早餐' : '', e.lunch ? '便當' : ''].filter(Boolean);
+  var k = [e.breakfast ? '早餐' : '', e.lunch ? mealN(e) : ''].filter(Boolean);
   return k.length ? '有' + k.join('、') : '';
 }
 /* 某一場的統計：{葷:3, 素:1, 不用:0, 未選:0}；kind = 'lunch' 便當／'bf' 早餐 */
@@ -1003,7 +1010,7 @@ STATE.mg = {};
 function mealGridHTML(gid, names, kinds) {
   var d = STATE.mg[gid] || (STATE.mg[gid] = {});
   if (!names.length || !kinds.length) return '';
-  var KN = { bf: '早餐', lunch: '便當' };
+  var KN = { bf: '早餐', lunch: (STATE.mgLN || {})[gid] || '便當' };
   var seg = function (n, k) {
     var cur = (d[n] || {})[k] || '';
     return '<span class="mgseg">' + [['葷', '葷'], ['素', '素'], ['不用', '不用']].map(function (o) {
@@ -1030,7 +1037,8 @@ function mgRedraw(gid) {
   var box = document.getElementById('mg-' + gid); if (!box) return;
   box.innerHTML = mealGridHTML(gid, JSON.parse(box.getAttribute('data-names') || '[]'), JSON.parse(box.getAttribute('data-kinds') || '[]'));
 }
-function mgBox(gid, names, kinds) {
+function mgBox(gid, names, kinds, ln) {
+  STATE.mgLN = STATE.mgLN || {}; if (ln) STATE.mgLN[gid] = ln;
   return '<div class="mgbox" id="mg-' + esc(gid) + '" data-names="' + esc(JSON.stringify(names)) + '" data-kinds="' + esc(JSON.stringify(kinds)) + '">' + mealGridHTML(gid, names, kinds) + '</div>';
 }
 function mealCount(e, kind) {
@@ -1153,7 +1161,7 @@ function openAdminSignup(id) {
     '<textarea id="asIn" rows="3" placeholder="例如：林桃桃、園園 主秘" oninput="asPreview()" style="min-height:96px;font-size:20px;margin-top:0"></textarea>' +
     '<div id="asPv" class="aspv"></div>' +
     (e.breakfast ? '<label style="margin-top:12px;display:block">早餐 <span class="hint">（這次輸入的人都套用同一個）</span></label>' + mealPickHTML(id, 'bf') : '') +
-    (e.lunch ? '<label style="margin-top:12px;display:block">便當 <span class="hint">（這次輸入的人都套用同一個）</span></label>' + mealPickHTML(id, 'lunch') : '') +
+    (e.lunch ? '<label style="margin-top:12px;display:block">' + esc(mealN(e)) + ' <span class="hint">（這次輸入的人都套用同一個）</span></label>' + mealPickHTML(id, 'lunch') : '') +
     '<p class="err" id="err"></p>' +
     '<button class="btn btn-go" id="okAs" onclick="doAdminSignup()" disabled style="opacity:.45">請先輸入名字</button>' +
     '<button class="btn btn-back" onclick="closeSheet()">關閉</button>');
@@ -1307,11 +1315,11 @@ function cardHTML(e, me) {
       var wait = false;
       var mk = function (v) { return v === '葷' ? 'h' : v === '素' ? 'v' : 'n'; }, tag = '';
       if (cls === '' && e.breakfast && e.bfs) { var b = e.bfs[nm] || '沒選'; tag += '<i class="ml ml-' + mk(b) + '">' + (e.lunch ? '早' : '') + esc(b) + '</i>'; }
-      if (cls === '' && e.lunch && e.meals) { var l = e.meals[nm] || '沒選'; tag += '<i class="ml ml-' + mk(l) + '">' + (e.breakfast ? '便' : '') + esc(l) + '</i>'; }
+      if (cls === '' && e.lunch && e.meals) { var l = e.meals[nm] || '沒選'; tag += '<i class="ml ml-' + mk(l) + '">' + (e.breakfast ? esc(mealN(e).slice(0, 1)) : '') + esc(l) + '</i>'; }
       if (cls === ' st' && e.staffMeals) {   // 工作人員的葷素（在「編輯這場」裡選）
         var sm = e.staffMeals[nm] || {};
         if (e.breakfast) { var b2 = sm.bf || '沒選'; tag += '<i class="ml ml-' + mk(b2) + '">' + (e.lunch ? '早' : '') + esc(b2) + '</i>'; }
-        if (e.lunch) { var l2 = sm.lunch || '沒選'; tag += '<i class="ml ml-' + mk(l2) + '">' + (e.breakfast ? '便' : '') + esc(l2) + '</i>'; }
+        if (e.lunch) { var l2 = sm.lunch || '沒選'; tag += '<i class="ml ml-' + mk(l2) + '">' + (e.breakfast ? esc(mealN(e).slice(0, 1)) : '') + esc(l2) + '</i>'; }
       }
       var canEdit = cls === '' && STATE.data.isAdmin && (e.lunch || e.breakfast);   // 後台：點名字改葷素
       return '<span class="chip' + cls + (cls === '' && nm === me ? ' me' : '') + (wait ? ' wait' : '') + (isHit(nm) ? ' hit' : '') + (canEdit ? ' edit" role="button" onclick="openSetMeal(' + jsArg(e.id) + ',' + jsArg(nm) + ')' : '') + '">' + esc(nm) + (wait ? '（候補）' : '') + tag + '</span>';
@@ -1323,7 +1331,7 @@ function cardHTML(e, me) {
       (e.staff && e.staff.length ? '<div class="mk">工作人員</div>' + chips(e.staff, ' st') : '') +
       '<div class="mk">志工' + (STATE.data.isAdmin && (e.lunch || e.breakfast) && n ? '<span class="hint">　點名字可以改葷素</span>' : '') + '</div>' + (n ? chips(e.names, '') : '<div class="empty">還沒有人報名</div>') +
       (e.breakfast ? '<div class="mk">早餐</div><div class="mv">' + (e.bfs ? mealDetail(e, 'bf') : '這場有提供早餐，報名時會選葷／素') + '</div>' : '') +
-      (e.lunch ? '<div class="mk">便當</div><div class="mv">' + (e.meals ? mealDetail(e, 'lunch') : '這場有幫志工訂便當，報名時會選葷／素') + '</div>' : '') +
+      (e.lunch ? '<div class="mk">' + esc(mealN(e)) + '</div><div class="mv">' + (e.meals ? mealDetail(e, 'lunch') : '這場有供餐（' + esc(mealN(e)) + '），報名時會選葷／素') + '</div>' : '') +
       (e.note ? '<div class="mk">備註</div><div class="mv">' + esc(e.note) + '</div>' : '') +
       (e.address ? '<div class="mk">地址</div><div class="mv">' + esc(e.address) +
         '　<a class="map" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&amp;query=' +
@@ -1575,7 +1583,10 @@ function renderForm(e) {
     '<div class="f"><label for="fNeed">需要幾位志工 <span class="hint">（空白＝不限）</span></label><input id="fNeed" type="number" inputmode="numeric" min="0" value="' + v(e.need || '') + '"></div>' +
     '<div class="f"><label for="fStaff">工作人員 <span class="hint">（用頓號或空格隔開，不算在志工人數裡）</span></label><input id="fStaff" value="' + v((e.staff || []).join('、')) + '" placeholder="例如：校長、主秘、桃桃" oninput="drawSM()"></div>' +
     '<div class="f"><label class="lchk"><input type="checkbox" id="fBf"' + (e.breakfast ? ' checked' : '') + ' onchange="drawSM()"> 這場提供早餐 <span class="hint">（志工報名時會選葷／素／不用）</span></label>' +
-      '<label class="lchk" style="margin-top:10px"><input type="checkbox" id="fLunch"' + (e.lunch ? ' checked' : '') + ' onchange="drawSM()"> 這場要幫志工訂便當 <span class="hint">（志工報名時會選葷／素／不用）</span></label></div>' +
+      '<label class="lchk" style="margin-top:10px"><input type="checkbox" id="fLunch"' + (e.lunch ? ' checked' : '') + ' onchange="drawSM()"> 這場有供餐 <span class="hint">（志工報名時會選葷／素／不用）</span></label>' +
+      '<div id="fMealRow" class="mealname"' + (e.lunch ? '' : ' hidden') + '><span>是什麼：</span>' +
+        ['便當', '餐盒', '聚餐'].map(function (x) { return '<button type="button" class="' + (mealN(e) === x ? 'on' : '') + '" data-mn="' + x + '" onclick="setMealName(' + jsArg(x) + ')">' + x + '</button>'; }).join('') +
+        '<input id="fMealName" maxlength="8" value="' + v(mealN(e)) + '" oninput="drawSM()" aria-label="供餐名稱"></div></div>' +
     '<div id="fSMw"></div>' +
     '<div class="f"><label for="fNote">備註 <span class="hint">（可空白）</span></label><input id="fNote" value="' + v(e.note) + '" placeholder="例如：供午餐、上遊覽車"></div>' +
     '<div class="f"><div class="lblrow"><label for="fStatus">狀態</label>' +
@@ -1593,11 +1604,18 @@ function renderForm(e) {
   drawSM();
 }
 /* 編輯場次：工作人員的葷素（有勾早餐或便當、而且有填工作人員才會出現） */
+function setMealName(x) { document.getElementById('fMealName').value = x; drawSM(); }
 function drawSM() {
   var w = document.getElementById('fSMw'); if (!w) return;
+  var mr = document.getElementById('fMealRow');
+  if (mr) {
+    mr.hidden = !document.getElementById('fLunch').checked;
+    var cur = document.getElementById('fMealName').value.trim();
+    [].forEach.call(mr.querySelectorAll('button'), function (b) { b.classList.toggle('on', b.getAttribute('data-mn') === cur); });   // 選到的那個變粉紅色
+  }
   var names = splitNamesInput(document.getElementById('fStaff').value);
   var kinds = [document.getElementById('fBf').checked ? 'bf' : '', document.getElementById('fLunch').checked ? 'lunch' : ''].filter(Boolean);
-  w.innerHTML = names.length && kinds.length ? '<div class="f"><label>工作人員的餐點 <span class="hint">（點一下選，再點一下取消）</span></label>' + mgBox('form', names, kinds) + '</div>' : '';
+  w.innerHTML = names.length && kinds.length ? '<div class="f"><label>工作人員的餐點 <span class="hint">（點一下選，再點一下取消）</span></label>' + mgBox('form', names, kinds, document.getElementById('fMealName').value.trim() || '便當') + '</div>' : '';
 }
 
 function saveForm(id) {
@@ -1606,7 +1624,7 @@ function saveForm(id) {
   var start = g('fStart'), end = g('fEnd');
   var ev = { id: id, date: g('fDate'), title: g('fTitle'), gather: g('fGather'),
     time: start && end ? start + '-' + end : (start || end), place: g('fPlace'), address: g('fAddr'),
-    need: g('fNeed'), note: g('fNote'), staff: g('fStaff'), status: g('fStatus'), lunch: document.getElementById('fLunch').checked, breakfast: document.getElementById('fBf').checked };
+    need: g('fNeed'), note: g('fNote'), staff: g('fStaff'), status: g('fStatus'), lunch: document.getElementById('fLunch').checked, mealName: (document.getElementById('fMealName').value.trim() || '便當').slice(0, 8), breakfast: document.getElementById('fBf').checked };
   ev.staffMeals = {};
   splitNamesInput(ev.staff).forEach(function (n) { var x = (STATE.mg.form || {})[n]; if (x && (x.lunch || x.bf)) ev.staffMeals[n] = { lunch: ev.lunch ? x.lunch || '' : '', bf: ev.breakfast ? x.bf || '' : '' }; });
   var err = document.getElementById('err');
@@ -1800,7 +1818,7 @@ function exportHoursCsv() {
   var r = hoursRows();
   var q = function (v) { v = String(v == null ? '' : v); if (/^[=+\-@]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; };
   var lines = [[STATE.hrLabel], [], ['志工姓名', '服務場次', '服務時數']].concat(r.summary, [[], ['日期', '活動', '集合時間', '活動時間', '時數', '志工']], r.detail);
-  var csv = '﻿' + lines.map(function (l) { return l.map(q).join(','); }).join('\r\n');
+  var csv = '\uFEFF' +   /* 讓 Excel 認得中文 */ lines.map(function (l) { return l.map(q).join(','); }).join('\r\n');
   try {
     var a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
@@ -2840,9 +2858,9 @@ var Mock = (function () {
       if (l.indexOf(name) >= 0) return { ok: false, date: e.date, title: e.title, msg: '之前已經報名過了' };
       if (e.status === '額滿' || (e.need && l.length >= e.need)) return { ok: false, date: e.date, title: e.title, msg: '已額滿' };
       var pk = (sel && sel[id]) || {};
-      if (e.lunch && !pk.lunch) return { ok: false, date: e.date, title: e.title, msg: '請選便當要葷、素或不用' };
+      if (e.lunch && !pk.lunch) return { ok: false, date: e.date, title: e.title, msg: '請選' + mealN(e) + '要葷、素或不用' };
       if (e.breakfast && !pk.bf) return { ok: false, date: e.date, title: e.title, msg: '請選早餐要葷、素或不用' };
-      log.push({ at: '現在', action: '報名', id: id, name: name, meal: e.lunch ? pk.lunch : '', bf: e.breakfast ? pk.bf : '' }); return { ok: true, date: e.date, title: e.title, meal: e.lunch ? pk.lunch : '', bf: e.breakfast ? pk.bf : '' }; });
+      log.push({ at: '現在', action: '報名', id: id, name: name, meal: e.lunch ? pk.lunch : '', bf: e.breakfast ? pk.bf : '' }); return { ok: true, date: e.date, title: e.title, meal: e.lunch ? pk.lunch : '', bf: e.breakfast ? pk.bf : '', mealName: mealN(e) }; });
     var d = getData(''); d.results = res; return d;
   }
   function deleteEvent(key, id, withLog) {
@@ -2882,7 +2900,7 @@ var Mock = (function () {
       names.forEach(function (name) { var l = rosters()[id] || [];
         if (l.indexOf(name) >= 0) { res.push({ ok: false, date: e.date, title: e.title, name: name, msg: '之前已經報名過了' }); return; }
         var pk = (sel && sel[id] && sel[id][name]) || {}; log.push({ at: '現在', action: '報名', id: id, name: name, meal: pk.lunch || '', bf: pk.bf || '' });
-        res.push({ ok: true, date: e.date, title: e.title, name: name, meal: e.lunch ? pk.lunch || '' : '', bf: e.breakfast ? pk.bf || '' : '' }); }); });
+        res.push({ ok: true, date: e.date, title: e.title, name: name, meal: e.lunch ? pk.lunch || '' : '', bf: e.breakfast ? pk.bf || '' : '', mealName: mealN(e) }); }); });
     var d = getData(k); d.results = res; return d;
   }
   return { adminSignupMany: adminSignupMany, setMeal: setMeal, deletePlan: deletePlan, getPlan: getPlan, savePlan: savePlan, saveTemplate: saveTemplate, deleteTemplate: deleteTemplate, writeHoursReport: function () { return ''; }, adminSignup: adminSignup, cancelMany: cancelMany, deleteEvent: deleteEvent, signupMany: signupMany, login: login, logout: function () { return getData(''); }, saveEvent: saveEvent, getData: getData, signup: function (i, n) { return change('報名', i, n); }, cancel: function (i, n) { return change('取消', i, n); } };
