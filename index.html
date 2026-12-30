@@ -147,6 +147,9 @@
   .tab{border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;
     padding:8px 16px;font-size:17px;white-space:nowrap}
   .tab.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+  header{position:relative}
+  .sheetlink:not([hidden]) ~ h1{padding-right:6.5em}   /* 標題不要壓到右上角的連結 */
+  .sheetlink{position:absolute;top:8px;right:0;font-size:15px;color:var(--green);text-decoration:underline;text-underline-offset:3px;padding:4px 0}
   .admin-note{font-size:16px;color:var(--muted);margin-top:10px}
   .log{width:100%;border-collapse:collapse;font-size:16px;margin-top:12px;background:var(--card);
     border-radius:12px;overflow:hidden}
@@ -592,6 +595,7 @@
 <body>
 <div class="wrap">
   <header>
+    <a id="sheetLink" class="sheetlink" target="_blank" rel="noopener" hidden>開啟試算表 ↗</a>
     <h1><span class="nw">桃園社大</span> <span class="nw">志工報名</span></h1>
     <p class="sub" id="sub">想幫忙哪一場，按「我要報名」，填中文全名就好 <span class="heart">♥︎</span></p>
     <div id="demo"></div>
@@ -1500,12 +1504,14 @@ function toast(msg) { var t = document.getElementById('toast'); t.textContent = 
    ========================================================= */
 function renderTabs() {
   var t = document.getElementById('tabs');
-  if (!STATE.data.isAdmin) { t.hidden = true; document.getElementById('sub').innerHTML = '想幫忙哪一場，按「我要報名」，填中文全名就好 <span class="heart">♥︎</span>'; return; }
+  if (!STATE.data.isAdmin) { t.hidden = true; document.getElementById('sheetLink').hidden = true; document.getElementById('sub').innerHTML = '想幫忙哪一場，按「我要報名」，填中文全名就好 <span class="heart">♥︎</span>'; return; }
   t.hidden = false;
   document.getElementById('sub').textContent = '工作人員後台｜志工看到的是一般網址';
   t.innerHTML = [['list', '活動與名單'], ['add', '＋新增場次'], ['remind', '提醒訊息'], ['recruit', '徵求志工訊息'], ['log', '報名／取消紀錄'], ['plan', '工作分配表'], ['hours', '服務時數統計'], ['past', '過去的活動']].map(function (x) {
     return '<button class="tab' + (STATE.tab === x[0] ? ' on' : '') + '" onclick="STATE.tab=\'' + x[0] + '\';' + (x[0] === 'plan' ? 'STATE.planEvent=null;' : '') + 'render()">' + x[1] + '</button>';
-  }).join('');
+  }).join('')
+  var sl = document.getElementById('sheetLink');   // 右上角的小連結：只有後台看得到
+  if (STATE.data.sheetUrl) { sl.href = STATE.data.sheetUrl; sl.hidden = false; } else sl.hidden = true;
 }
 
 /* ---------- 狀態說明 ---------- */
@@ -2821,7 +2827,7 @@ var Mock = (function () {
   function getData(key) {
     var ros = rosters(), isAdmin = key === 'demo-token';
     var now = new Date(Date.now() + 8 * 3600e3).toISOString().slice(11, 16);
-    var res = { today: T, isAdmin: isAdmin, updatedAt: now,
+    var res = { today: T, isAdmin: isAdmin, updatedAt: now, sheetUrl: isAdmin ? 'https://docs.google.com/spreadsheets/' : undefined,
       events: events.filter(function (e) { return isAdmin || e.status !== '隱藏'; }).map(function (e) { var x = JSON.parse(JSON.stringify(e)); x.names = ros[e.id] || []; x.open = (x.status === '開放' || x.status === '額滿') && x.date > T; x.full = x.status === '額滿' || (x.need > 0 && x.names.length >= x.need); if (isAdmin && x.lunch) x.meals = MEAL[e.id] || {}; if (isAdmin && x.breakfast) x.bfs = BF[e.id] || {}; return x; }) };
     if (isAdmin) res.past = [
       { id: 'P1', date: add(T, -2), title: '公民週｜把關心說對 家人溝通術', place: '寶安教室', address: '永安北路399號', time: '19:00-21:00', gather: '18:00', need: 0, note: '', status: '開放', staff: ['主秘'], names: ['桃桃', '園園'], open: false, past: true },
